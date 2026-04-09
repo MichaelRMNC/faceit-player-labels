@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Faceit Player Labels",
+  "version": "1.0.0",
+  "description": "Adds performance labels to players in Faceit CS2 match rooms based on their last 30 matches and lifetime stats.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "permissions": ["storage"],
+  "host_permissions": [
+    "https://www.faceit.com/*",
+    "https://api.faceit.com/*"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.faceit.com/*"],
+      "js": ["content.js"],
+      "css": ["styles.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
