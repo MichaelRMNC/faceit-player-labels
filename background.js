@@ -4,16 +4,23 @@
 
 const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 
-async function getCached(key) {
-  const obj = await chrome.storage.local.get(key);
-  const entry = obj[key];
+// In-memory cache, scoped to the service worker's lifetime. The SW stays alive
+// while the user is actively browsing Faceit, so this covers SPA navigations
+// without persisting anything to disk (and without ever hitting a quota).
+const cache = new Map();
+
+function getCached(key) {
+  const entry = cache.get(key);
   if (!entry) return null;
-  if (Date.now() - entry.ts > CACHE_TTL_MS) return null;
+  if (Date.now() - entry.ts > CACHE_TTL_MS) {
+    cache.delete(key);
+    return null;
+  }
   return entry.data;
 }
 
-async function setCached(key, data) {
-  await chrome.storage.local.set({ [key]: { ts: Date.now(), data } });
+function setCached(key, data) {
+  cache.set(key, { ts: Date.now(), data });
 }
 
 async function fetchJson(url) {
@@ -24,32 +31,32 @@ async function fetchJson(url) {
 
 async function getMatch(matchId) {
   const key = `match:${matchId}`;
-  const cached = await getCached(key);
+  const cached = getCached(key);
   if (cached) return cached;
   const data = await fetchJson(`https://api.faceit.com/match/v2/match/${matchId}`);
-  await setCached(key, data);
+  setCached(key, data);
   return data;
 }
 
 async function getPlayerRecent(playerId, game = "cs2", size = 30) {
   const key = `recent:${game}:${playerId}:${size}`;
-  const cached = await getCached(key);
+  const cached = getCached(key);
   if (cached) return cached;
   const data = await fetchJson(
     `https://api.faceit.com/stats/v1/stats/time/users/${playerId}/games/${game}?size=${size}`
   );
-  await setCached(key, data);
+  setCached(key, data);
   return data;
 }
 
 async function getPlayerLifetime(playerId, game = "cs2") {
   const key = `lifetime:${game}:${playerId}`;
-  const cached = await getCached(key);
+  const cached = getCached(key);
   if (cached) return cached;
   const data = await fetchJson(
     `https://api.faceit.com/stats/v1/stats/users/${playerId}/games/${game}`
   );
-  await setCached(key, data);
+  setCached(key, data);
   return data;
 }
 
